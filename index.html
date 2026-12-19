@@ -137,7 +137,7 @@ body{overflow-x:hidden}
 </style><div id="cover"><div id="box"><h1 id="logo"><img id="boxArt" width="1834" height="1444" alt="おばけ屋敷ゲーム　怪奇のおばけ屋敷！ほらうしろに・・・脱出できるのは誰だ？！"></h1><div id="controls"><div id="local"><button class="solo" onclick="start(true)">ひとりで遊ぶ　対 CPU</button><small>みんなで遊ぶ　1台で交代</small><div id="group"><button onclick="start(false,2)">2人</button><button onclick="start(false,3)">3人</button><button onclick="start(false,4)">4人</button><button onclick="start(false,5)">5人</button></div><button style="padding:7px 18px" onclick="help()">遊び方</button></div>
 <div id="roomPanel"><div id="qr"></div><div><b>スマホで対戦</b><p id="netMsg">ゲーム共有用QR<br>同じ対局に招待するには部屋を作成</p><button id="online" onclick="openNet()">部屋を作る</button>
 <a id="invite" hidden></a><button hidden id="copyRoom" onclick="navigator.clipboard.writeText($('invite').href).then(()=>this.textContent='コピー済み')">リンクをコピー</button>
-<button id="launch" class="hot" hidden onclick="hostGame()">対戦開始</button><button id="cancel" hidden onclick="resetRoom()">戻る</button></div></div>
+<button id="launch" class="hot" hidden onclick="hostGame()">対戦開始</button><button hidden id="retryNet" onclick="location.reload()">再試行</button><button id="cancel" hidden onclick="resetRoom()">戻る</button></div></div>
 </div></div></div><main id="game" hidden><header><h1>おばけ屋敷</h1><div><button id="toggle" onclick="toggleView()">全体を見る</button> <button onclick="guide()">盤上の文</button> <button onclick="menu()">設定</button></div></header>
 <div id="map"><img id="photo" alt="井戸から死神の橋までのおばけ屋敷"><svg class="words" id="roomtext" preserveAspectRatio="none"></svg><svg id="trail" preserveAspectRatio="none"></svg><div id="landings"></div><div id="tags"></div><div id="bridge"></div><div id="who"></div><div id="pawns"></div></div>
 <aside><div hidden id="onlineSeat"></div><nav id="scores"></nav><div id="turn"></div><button id="note" onclick="read(place(me()))"></button><div id="hint"></div><div id="msg" aria-live="polite"></div><section id="hand"></section>
@@ -1818,11 +1818,11 @@ function qr(el,url){
 function netText(msg){$('netMsg').textContent=msg}
 function failNet(msg){
  if(net){$('onlineSeat').textContent=msg+'　親機で代理操作できます。';return}
- netText(msg)
+ netText(msg);$('retryNet').hidden=false
 }
 function resetRoom(){location.replace(location.href.split('#')[0]);location.reload()}
 function invite(){
- let url=home+'#join='+room
+ let url=home+'?play=13#join='+room
  qr($('qr'),url);$('invite').href=url;$('invite').textContent='参加用リンク'
  $('invite').hidden=false;$('copyRoom').hidden=false
 }
@@ -1835,15 +1835,19 @@ function openNet(id){
  script.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
  script.onerror=()=>failNet('接続用ライブラリを読み込めません。通信環境を確認してください。')
  script.onload=()=>{
- peer=new Peer(id?undefined:'oy12-'+room)
+ peer=new Peer(id?'guest-'+crypto.randomUUID():'oy12-'+room)
+ const timeout=setTimeout(()=>{if(!net&&(id?!seat:!peer.open))failNet('接続がタイムアウトしました。再試行するか、通信環境を変えてください。')},25000)
+ if(id)netText('参加端末を登録中…')
  peer.on('error',e=>failNet('接続できません。親機のQRで再参加してください。 '+e.type))
  peer.on('open',()=>{
- if(!id){invite();netText('このQRで同じ対局に参加。親機の画面は閉じないでください。現在1人 / 最大5人');return}
- uplink=peer.connect('oy12-'+id,{reliable:true})
+ if(!id){clearTimeout(timeout);invite();netText('このQRで同じ対局に参加。親機の画面は閉じないでください。現在1人 / 最大5人');return}
+ netText('親機に接続しています…')
+ uplink=peer.connect('oy12-'+id,{reliable:true,serialization:'json'})
+ uplink.on('error',e=>failNet('対戦接続エラー　'+e.type))
  uplink.on('open',()=>netText('参加を確認しています…'))
  uplink.on('close',()=>failNet('親機との接続が切れました。'))
  uplink.on('data',m=>{
- if(m.kind==='waiting'&&!net){seat=m.i;netText('あなたは P'+(seat+1)+' '+names[seat]+'　全'+m.n+'人。開始を待っています。')}
+ if(m.kind==='waiting'&&!net){clearTimeout(timeout);seat=m.i;netText('あなたは P'+(seat+1)+' '+names[seat]+'　全'+m.n+'人。開始を待っています。')}
  if(m.kind==='start'&&!net&&Number.isInteger(m.n)&&m.n>=2&&m.n<=5&&seat>0){launch(m.n,m.seed)}
  if(m.kind==='action'&&net&&m.seq===serial+pending.length&&typeof m.key==='string')pending.push(m.key)
  })
