@@ -135,7 +135,7 @@ body{overflow-x:hidden}
 #map.reaping .tag{visibility:hidden}
 #pop .album{line-height:1.6;text-align:center}#pop .album .art{max-width:115px;margin:auto}
 </style><div id="cover"><div id="box"><h1 id="logo"><img id="boxArt" width="1834" height="1444" alt="おばけ屋敷ゲーム　怪奇のおばけ屋敷！ほらうしろに・・・脱出できるのは誰だ？！"></h1><div id="controls"><div id="local"><button class="solo" onclick="start(true)">ひとりで遊ぶ　対 CPU</button><small>みんなで遊ぶ　1台で交代</small><div id="group"><button onclick="start(false,2)">2人</button><button onclick="start(false,3)">3人</button><button onclick="start(false,4)">4人</button><button onclick="start(false,5)">5人</button></div><button style="padding:7px 18px" onclick="help()">遊び方</button></div>
-<div id="roomPanel"><div id="qr"></div><div><b>スマホで対戦</b><p id="netMsg">ゲーム共有用QR<br>同じ対局に招待するには部屋を作成</p><div id="online"><button onclick="openNet()">部屋を作る</button><details><summary>接続方法</summary><p>標準は暗号化した操作を外部の公開MQTTサーバーで中継します。招待リンクは参加者だけに共有してください。</p><button onclick="openNet(null,'alt')">別の中継で作成</button><button onclick="openNet(null,'join')">直接接続で作成</button></details></div>
+<div id="roomPanel"><div id="qr"></div><div><b>スマホで対戦</b><p id="netMsg">ゲーム共有用QR<br>対戦用QRは「部屋を作る」で表示</p><div id="online"><button onclick="openNet(null,'alt')">部屋を作る</button><details><summary>接続方法</summary><p>標準は対戦操作を暗号化し、EMQXの公開MQTTサーバーで中継します。招待リンクは参加者だけに共有してください。</p><button onclick="openNet(null,'relay')">別の中継で作成</button><button onclick="openNet(null,'join')">直接接続で作成</button></details></div>
 <a id="invite" hidden></a><button hidden id="copyRoom" onclick="navigator.clipboard.writeText($('invite').href).then(()=>this.textContent='コピー済み')">リンクをコピー</button>
 <button id="launch" class="hot" hidden onclick="hostGame()">対戦開始</button><button hidden id="retryNet" onclick="location.reload()">再試行</button><button id="cancel" hidden onclick="resetRoom()">戻る</button></div></div>
 </div></div></div><main id="game" hidden><header><h1>おばけ屋敷</h1><div><button id="toggle" onclick="toggleView()">全体を見る</button> <button onclick="guide()">盤上の文</button> <button onclick="menu()">設定</button></div></header>
@@ -1822,7 +1822,7 @@ function failNet(msg){
 }
 function resetRoom(){location.replace(location.href.split('#')[0]);location.reload()}
 function invite(){
- let url=home+'?play=14#'+transport+'='+room
+ let url=home+'?play=15#'+transport+'='+room
  qr($('qr'),url);$('invite').href=url;$('invite').textContent='参加用リンク'
  $('invite').hidden=false;$('copyRoom').hidden=false
 }
