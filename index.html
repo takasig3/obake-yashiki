@@ -135,7 +135,7 @@ body{overflow-x:hidden}
 #map.reaping .tag{visibility:hidden}
 #pop .album{line-height:1.6;text-align:center}#pop .album .art{max-width:115px;margin:auto}
 </style><div id="cover"><div id="box"><h1 id="logo"><img id="boxArt" width="1834" height="1444" alt="おばけ屋敷ゲーム　怪奇のおばけ屋敷！ほらうしろに・・・脱出できるのは誰だ？！"></h1><div id="controls"><div id="local"><button class="solo" onclick="start(true)">ひとりで遊ぶ　対 CPU</button><small>みんなで遊ぶ　1台で交代</small><div id="group"><button onclick="start(false,2)">2人</button><button onclick="start(false,3)">3人</button><button onclick="start(false,4)">4人</button><button onclick="start(false,5)">5人</button></div><button style="padding:7px 18px" onclick="help()">遊び方</button></div>
-<div id="roomPanel"><div id="qr"></div><div><b>スマホで対戦</b><p id="netMsg">ゲーム共有用QR<br>同じ対局に招待するには部屋を作成</p><button id="online" onclick="openNet()">部屋を作る</button>
+<div id="roomPanel"><div id="qr"></div><div><b>スマホで対戦</b><p id="netMsg">ゲーム共有用QR<br>同じ対局に招待するには部屋を作成</p><div id="online"><button onclick="openNet()">部屋を作る</button><details><summary>接続方法</summary><p>標準は暗号化した操作を外部の公開MQTTサーバーで中継します。招待リンクは参加者だけに共有してください。</p><button onclick="openNet(null,'alt')">別の中継で作成</button><button onclick="openNet(null,'join')">直接接続で作成</button></details></div>
 <a id="invite" hidden></a><button hidden id="copyRoom" onclick="navigator.clipboard.writeText($('invite').href).then(()=>this.textContent='コピー済み')">リンクをコピー</button>
 <button id="launch" class="hot" hidden onclick="hostGame()">対戦開始</button><button hidden id="retryNet" onclick="location.reload()">再試行</button><button id="cancel" hidden onclick="resetRoom()">戻る</button></div></div>
 </div></div></div><main id="game" hidden><header><h1>おばけ屋敷</h1><div><button id="toggle" onclick="toggleView()">全体を見る</button> <button onclick="guide()">盤上の文</button> <button onclick="menu()">設定</button></div></header>
@@ -1822,20 +1822,70 @@ function failNet(msg){
 }
 function resetRoom(){location.replace(location.href.split('#')[0]);location.reload()}
 function invite(){
- let url=home+'?play=13#join='+room
+ let url=home+'?play=14#'+transport+'='+room
  qr($('qr'),url);$('invite').href=url;$('invite').textContent='参加用リンク'
  $('invite').hidden=false;$('copyRoom').hidden=false
 }
-function openNet(id){
+async function relayPeer(guest,server){
+ const events={},channels=new Map(),enc=new TextEncoder(),dec=new TextDecoder()
+ const raw=Uint8Array.from(room.match(/../g),s=>parseInt(s,16))
+ const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])
+ const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',raw))
+ const topic='oy14/'+Array.from(digest.slice(0,16),b=>b.toString(16).padStart(2,'0')).join('')
+ const self=guest?crypto.randomUUID():'host'
+ let sendChain=Promise.resolve(),recv=Promise.resolve(),seq=0,opened=false
+ const seen=new Map()
+ const client=mqtt.connect(server,{reconnectPeriod:2500,connectTimeout:12000,clean:true,keepalive:20})
+ function post(to,data){
+ const frame=enc.encode(JSON.stringify({to,from:self,num:++seq,data}))
+ sendChain=sendChain.then(async()=>{
+ let iv=crypto.getRandomValues(new Uint8Array(12)),body=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,frame))
+ client.publish(topic,btoa(String.fromCharCode(...iv,...body)),{qos:1,retain:false})
+ }).catch(()=>failNet('送信エラー'))
+ }
+ function channel(to){
+ const handlers={}
+ const c={open:true,last:Date.now(),on(n,f){handlers[n]=f},emit(n,m){handlers[n]?.(m)},send(m){post(to,m)},close(){if(c.open){c.open=false;channels.delete(to);c.emit('close')}}}
+ channels.set(to,c);return c
+ }
+ const api={open:false,on(n,f){events[n]=f},connect(){let c=channel('host');setTimeout(()=>{c.emit('open');post('host',{hello:true})},50);return c}}
+ client.on('connect',()=>client.subscribe(topic,{qos:1},(err,granted)=>{
+ if(err||!granted?.length||granted[0].qos===128)return failNet('対戦用の中継に接続できません。')
+ if(!opened){opened=api.open=true;events.open?.()}
+ }))
+ client.on('error',()=>{if(!opened)netText('中継へ再接続しています…')})
+ client.on('message',(t,payload)=>{
+ if(t!==topic||payload.length>4096)return
+ recv=recv.then(async()=>{
+ let bytes=Uint8Array.from(atob(payload.toString()),x=>x.charCodeAt(0))
+ let {from,to,num,data}=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))))
+ if(to!==self||guest&&from!=='host'||from===self||num<=(seen.get(from)||0))return
+ seen.set(from,num)
+ if(!guest&&data.hello&&!channels.has(from)){
+ if(net||links.length>=4){post(from,{full:true});return}
+ let c=channel(from);events.connection(c);c.emit('open');return
+ }
+ if(guest&&data.full)return failNet('この部屋は満員または対戦中です。')
+ let c=channels.get(from)
+ if(c){c.last=Date.now();if(!data.ping)c.emit('data',data)}
+ }).catch(()=>{})
+ })
+ setInterval(()=>{for(let c of channels.values()){if(Date.now()-c.last>65000)c.close();else c.send({ping:true})}},15000)
+ return api
+}
+
+let transport='relay'
+function openNet(id,mode='relay'){transport=mode
+
  if(lobby||net)return
- lobby=true;room=id||crypto.randomUUID().replaceAll('-','').slice(0,16)
+ lobby=true;room=id||crypto.randomUUID().replaceAll('-','').slice(0,32)
  $('local').hidden=true;$('cancel').hidden=false;$('online').hidden=true
  netText('接続しています…　親機は画面を開いたままにしてください。')
  const script=document.createElement('script')
- script.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
+ script.src=mode!=='join'?'https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js':'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
  script.onerror=()=>failNet('接続用ライブラリを読み込めません。通信環境を確認してください。')
- script.onload=()=>{
- peer=new Peer(id?'guest-'+crypto.randomUUID():'oy12-'+room)
+ script.onload=async()=>{
+ peer=mode!=='join'?await relayPeer(!!id,mode==='relay'?'wss://mqtt.eclipseprojects.io/mqtt':'wss://broker.emqx.io:8084/mqtt'):new Peer(id?'guest-'+crypto.randomUUID():'oy12-'+room)
  const timeout=setTimeout(()=>{if(!net&&(id?!seat:!peer.open))failNet('接続がタイムアウトしました。再試行するか、通信環境を変えてください。')},25000)
  if(id)netText('参加端末を登録中…')
  peer.on('error',e=>failNet('接続できません。親機のQRで再参加してください。 '+e.type))
@@ -1926,8 +1976,8 @@ setInterval(()=>{
 },100)
 function boot(){
  qr($('qr'),home)
- let m=location.hash.match(/^#join=([a-f0-9]{16})$/)
- if(m)openNet(m[1])
+ let m=location.hash.match(/^#(relay|join|alt)=([a-f0-9]{16,32})$/)
+ if(m)openNet(m[2],m[1])
 }
 
 titleScreen();boot()
