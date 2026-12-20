@@ -141,7 +141,7 @@ body{overflow-x:hidden}
 </style><div id="cover"><div id="box"><h1 id="logo"><img id="boxArt" width="1834" height="1444" alt="おばけ屋敷ゲーム　怪奇のおばけ屋敷！ほらうしろに・・・脱出できるのは誰だ？！"></h1><div id="controls"><div id="local"><button class="solo" onclick="mix(2,true)">ひとりで遊ぶ　対 CPU</button><small>合計人数を選ぶ　人とCPUを自由に組み合わせ</small><div id="group"><button onclick="mix(2)">2人</button><button onclick="mix(3)">3人</button><button onclick="mix(4)">4人</button><button onclick="mix(5)">5人</button></div><button style="padding:7px 18px" onclick="help()">遊び方</button></div>
 <div id="roomPanel"><div id="qr"></div><div><b>スマホで対戦</b><p id="netMsg">ゲーム共有用QR<br>対戦用QRは「部屋を作る」で表示</p><div id="online"><button onclick="openNet(null,'alt')">部屋を作る</button><details><summary>接続方法</summary><p>標準は対戦操作を暗号化し、EMQXの公開MQTTサーバーで中継します。招待リンクは参加者だけに共有してください。</p><button onclick="openNet(null,'relay')">別の中継で作成</button><button onclick="openNet(null,'join')">直接接続で作成</button></details></div>
 <a id="invite" hidden></a><button hidden id="copyRoom" onclick="navigator.clipboard.writeText($('invite').href).then(()=>this.textContent='コピー済み')">リンクをコピー</button>
-<button id="launch" class="hot" hidden onclick="mix(links.length+1,false,true)">人数・CPUを設定して開始</button><button hidden id="retryNet" onclick="location.reload()">再試行</button><button id="cancel" hidden onclick="resetRoom()">戻る</button></div></div>
+<button id="launch" class="hot" hidden onclick="onlineRoster()">人数・CPUを設定して開始</button><button hidden id="retryNet" onclick="location.reload()">再試行</button><button id="cancel" hidden onclick="resetRoom()">戻る</button></div></div>
 </div></div></div><main id="game" hidden><header><h1>おばけ屋敷</h1><div><button id="toggle" onclick="toggleView()">全体を見る</button> <button onclick="guide()">盤上の文</button> <button onclick="menu()">設定</button></div></header>
 <div id="map"><img id="photo" alt="井戸から死神の橋までのおばけ屋敷"><svg class="words" id="roomtext" preserveAspectRatio="none"></svg><svg id="trail" preserveAspectRatio="none"></svg><div id="landings"></div><div id="tags"></div><div id="bridge"></div><div id="who"></div><div id="pawns"></div></div>
 <aside><div hidden id="onlineSeat"></div><nav id="scores"></nav><div id="turn"></div><button id="note" onclick="read(place(me()))"></button><div id="hint"></div><div id="msg" aria-live="polite"></div><section id="hand"></section>
@@ -208,6 +208,7 @@ let ps,w,bot,phase,log,chosen,clock,death,dir,started
 const me=()=>ps[w],atDoor=p=>p.r<8&&p.x===stages[p.r].length-1,auto=()=>!!bot?.[w]
 const levels=['人間','初級','中級','上級']
 let lineup=[],onlineMix=false
+ function onlineRoster(){mix(links.length+1,false,true)}
 function mix(n,solo=false,online=false){
  onlineMix=online
  lineup=Array.from({length:n},(_,i)=>solo&&i?2:0)
@@ -1956,7 +1957,7 @@ function failNet(msg){
  if(net){$('onlineSeat').textContent=msg+(seat?'　再接続を押してください。':'　親機で代理操作できます。');return}
  netText(msg);$('retryNet').hidden=false
 }
-function resetRoom(){location.replace(location.href.split('#')[0].split('?')[0]+'?play=19&t='+Date.now())}
+function resetRoom(){location.replace(location.href.split('#')[0].split('?')[0]+'?play=20&t='+Date.now())}
 const moves=[]
 let originalSeed,token=crypto.randomUUID()
 function remember(id){
@@ -1981,7 +1982,7 @@ function register(c,m){
 }
 
 function invite(){
- let url=home+'?play=19#'+transport+'='+room
+ let url=home+'?play=20#'+transport+'='+room
  qr($('qr'),url);$('invite').href=url;$('invite').textContent='参加用リンク'
  $('invite').hidden=false;$('copyRoom').hidden=false
 }
