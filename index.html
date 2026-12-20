@@ -138,6 +138,19 @@ body{overflow-x:hidden}
 #lineup select{font:bold 16px sans-serif;color:#ffe9bd;background:#222c39;padding:9px;border:1px solid #ba9655;border-radius:6px}
 #lineup p{font-size:14px;text-align:left;line-height:1.65}
 #lineup h2{margin:0 0 8px}
+aside{min-width:0}
+#scores{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin:5px 0 9px}
+#scores .playerRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:clamp(5px,1vw,13px);padding:3px 5px;border-bottom:1px solid #ffffff24;border-left:3px solid transparent;font-size:14px;line-height:1.3}
+#scores .playerRow.current{background:#ffffff0e;border-left-color:currentColor}
+#scores .playerRow b{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;min-width:0;text-align:left}
+#scores .playerRow svg{flex:none;width:14px;height:25px;margin:0}
+#scores .playerRow small{font-size:13px;font-weight:500;white-space:nowrap}
+#scores .mine{padding:6px 9px;min-height:34px;white-space:nowrap;font-weight:bold}
+#scores .progress{font-variant-numeric:tabular-nums;white-space:nowrap}
+#hand:has(.homeBtn){flex-wrap:wrap}
+.homeBtn{font-weight:700;color:#ffe3a2}
+.celebrate .homeBtn{display:block;margin:10px auto 0;width:94%;background:#342719;border-color:#efc570}
+@media(max-width:380px){#scores .playerRow{font-size:13px;padding:2px}#scores .mine{padding:4px 6px}}
 </style><div id="cover"><div id="box"><h1 id="logo"><img id="boxArt" width="1834" height="1444" alt="おばけ屋敷ゲーム　怪奇のおばけ屋敷！ほらうしろに・・・脱出できるのは誰だ？！"></h1><div id="controls"><div id="local"><button class="solo" onclick="mix(2,true)">ひとりで遊ぶ　対 CPU</button><small>合計人数を選ぶ　人とCPUを自由に組み合わせ</small><div id="group"><button onclick="mix(2)">2人</button><button onclick="mix(3)">3人</button><button onclick="mix(4)">4人</button><button onclick="mix(5)">5人</button></div><button style="padding:7px 18px" onclick="help()">遊び方</button></div>
 <div id="roomPanel"><div id="qr"></div><div><b>スマホで対戦</b><p id="netMsg">ゲーム共有用QR<br>対戦用QRは「部屋を作る」で表示</p><div id="online"><button onclick="openNet(null,'alt')">部屋を作る</button><details><summary>接続方法</summary><p>標準は対戦操作を暗号化し、EMQXの公開MQTTサーバーで中継します。招待リンクは参加者だけに共有してください。</p><button onclick="openNet(null,'relay')">別の中継で作成</button><button onclick="openNet(null,'join')">直接接続で作成</button></details></div>
 <a id="invite" hidden></a><button hidden id="copyRoom" onclick="navigator.clipboard.writeText($('invite').href).then(()=>this.textContent='コピー済み')">リンクをコピー</button>
@@ -230,7 +243,7 @@ const clips={}
 function sound(name,stepIndex=0){
  if(muted||!ac||!clips[name]||catching>serial&&name!=='ambient')return
  const src=ac.createBufferSource(),volume=ac.createGain()
- src.buffer=clips[name];volume.gain.value={ending:.76,reaper:.84,ambient:.24,step:.64,victory:.69,defeat:.66,ladder:.65,door:.92}[name]
+ src.buffer=clips[name];volume.gain.value={ending:.76,reaper:.84,ambient:.24,step:.64,victory:.69,defeat:.66,ladder:.65,door:.74}[name]
  src.connect(volume).connect(ac.destination)
  if(name==='ambient'){if(music||$('game').hidden)return;music=src;musicGain=volume.gain;src.loop=true}
  if(name==='ending'){
@@ -311,9 +324,19 @@ function askBridge(html,cb){
   clock=gameTimer(()=>answerBridge(),1650)
  }
 }
+function homeButton(){
+ return btn('ホームに戻る（人数変更）','returnHome()','homeBtn')
+}
+function returnHome(){
+ if(phase==='placed'&&!confirm(net?(seat?'対局を退出してホームに戻りますか？':'全員の対局を終了してホームに戻りますか？'):'残りの対戦を終了してホームに戻りますか？'))return
+ if(net){
+  if(phase==='win')try{if(localStorage.getItem('obake-last')===location.hash)localStorage.removeItem('obake-last')}catch{}
+  resetRoom()
+ }else{titleScreen();window.scrollTo(0,0)}
+}
 function winning(){
 let rain=Array.from({length:55},(_,i)=>'<i style="left:'+((i*37)%100)+'%;background:'+colors[i%5]+';animation-delay:'+(-i*.19)+'s;animation-duration:'+(2+i%6*.33)+'s"></i>').join('')
-modal('<div class="celebrate"><div class="rain">'+rain+'</div><div class="champ">'+figure(w,true,'champ')+'</div><h2>'+me().rank+'位で脱出！</h2><strong>'+actor()+'</strong>'+rankings()+(phase==='placed'?auto()?'次の人に交代します…':btn('次の人へ','following()','hot'):btn('盤面を見る','pop.close()')+btn('もう一度遊ぶ','start(bot,ps.length)','hot'))+'</div>')
+modal('<div class="celebrate"><div class="rain">'+rain+'</div><div class="champ">'+figure(w,true,'champ')+'</div><h2>'+me().rank+'位で脱出！</h2><strong>'+actor()+'</strong>'+rankings()+(phase==='placed'?auto()?'次の人に交代します…':btn('次の人へ','following()','hot')+homeButton():btn('盤面を見る','pop.close()')+(net?'':btn('もう一度遊ぶ','start(bot,ps.length)','hot'))+homeButton())+'</div>')
 }
 function locationOf(p){if(hiddenAt(p))return shelters[p.x][p.side-1];if(p.wait)return [[1778,1159],[1709,1262],[1801,1364],[1863,1183]][p.wait-1];if(p.red)return redPath[p.red-1];if(p.retry||p.inside)return rooms[p.r];let q=stages[p.r][p.x];return q}
 function figure(i,active=false,where='board'){
@@ -368,14 +391,14 @@ preview(p)
 $('tags').innerHTML=rooms.map((q,i)=>!overview&&(q[0]<cam[0]+20||q[0]>cam[0]+cam[2]-20||q[1]<cam[1]+20||q[1]>cam[1]+cam[3]-20)?'':'<button aria-label="第'+(i+1)+'室" class="tag '+(i===p.r?'on':'')+'" style="'+pos(q)+'" onclick="read('+i+')">'+(i+1)+'</button>').join('')
 $('pawns').innerHTML=ps.map((q,i)=>{let [x,y]=locationOf(q),apart=spread(q)
 return '<div class="man '+(i===w?'active':'')+'" aria-label="'+names[i]+'のコマ" style="'+pos([x+apart,y-(q.inside||q.retry?40:0)])+'">'+figure(i,i===w)+'</div>'}).join('')+(started?'<div class="man grim" aria-label="死神" style="'+pos(stages[8][death])+'"></div>':'')
-$('scores').innerHTML=ps.map((q,i)=>'<span style="color:'+colors[i]+'">'+(w===i?'▶ ':'')+figure(i,false,'score')+names[i]+(bot[i]?' CPU・'+levels[bot[i]]:'')+'　'+(q.rank?q.rank+'位':q.r+'/8室')+' <button class="mine" onclick="ownedBy('+i+')">獲得札 '+q.owned.length+'枚</button></span>').join('')
+$('scores').innerHTML=ps.map((q,i)=>`<div class="playerRow ${w===i?'current':''}" style="color:${colors[i]}"><b>${figure(i,false,'score')}<strong>${w===i?'▶ ':''}P${i+1} ${names[i]}</strong>${bot[i]?'<small>CPU・'+levels[bot[i]]+'</small>':''}</b><div class="progress">${q.rank?q.rank+'位':q.r+'/8室'}</div><button class="mine" aria-label="P${i+1} ${names[i]}の獲得札 ${q.owned.length}枚" onclick="ownedBy(${i})">獲得札 ${q.owned.length}枚</button></div>`).join('')
 $('turn').textContent=phase==='win'?'最終順位':phase==='placed'?names[w]+'が脱出！':names[w]+'の番　'+(p.wait?'たたりの部屋':p.red?'あかずの間':p.r===8?'死神の橋':'第'+(p.r+1)+'室'+(atDoor(p)?'の入口':'へ'))
 $('msg').textContent=log
 $('turn').style.background=colors[w];$('turn').textContent='P'+(w+1)+(auto()?' CPU・'+levels[bot[w]]+' ': '　')+$('turn').textContent
 $('who').textContent=actor()+(phase==='win'?'　順位確定':' の番');$('who').style.background=colors[w]
 $('bridge').innerHTML=ladder<0?'':'<span style="'+pos(({0:[958,632],5:[1029,330],3:[610,538]})[ladder])+';width:'+(({0:105,5:186,3:218})[ladder]*100/cam[2])+'%;transform:translate(-50%,-50%) rotate('+(ladder===0?-78:ladder===3?24:0)+'deg)"></span>'
 
-$('hand').innerHTML=phase==='win'?btn('最終順位','winning()')+btn('もう一度','start(bot,ps.length)','hot')+btn('設定','menu()'):busy&&(phase!=='turn'||p.wait||p.red||p.retry)?'CPUが考えています…':phase!=='turn'?'':p.wait?btn('休む（残り'+p.wait+'回）','act(0)'):p.red?btn(p.red===14?'入口に戻る':ps.every(q=>q.rank||q.red)?'赤い足跡を進む':'他の人を待つ','act(0)'):p.retry?btn('もう一度対決','act(0)','hot'):cards(p,busy)
+$('hand').innerHTML=phase==='win'?btn('最終順位','winning()')+(net?'':btn('もう一度','start(bot,ps.length)','hot'))+homeButton():busy&&(phase!=='turn'||p.wait||p.red||p.retry)?'CPUが考えています…':phase!=='turn'?'':p.wait?btn('休む（残り'+p.wait+'回）','act(0)'):p.red?btn(p.red===14?'入口に戻る':ps.every(q=>q.rank||q.red)?'赤い足跡を進む':'他の人を待つ','act(0)'):p.retry?btn('もう一度対決','act(0)','hot'):cards(p,busy)
 }
 function guideImages(){
 let items=[[{v:3},'歩行','数字の分だけ進む'],[{k:true,v:2},'鍵','扉を開けるか、歩く'],[{l:true,v:1},'ハシゴ','井戸などに設置、または1歩'],[{s:'マッハ'},'マッハ','1〜6歩のあと追加移動'],[{s:'ブラック'},'ブラック','1回パス'],[{s:'エクソシスト'},'エクソシスト','歩数選択・パス・対決回避']]
@@ -1957,7 +1980,7 @@ function failNet(msg){
  if(net){$('onlineSeat').textContent=msg+(seat?'　再接続を押してください。':'　親機で代理操作できます。');return}
  netText(msg);$('retryNet').hidden=false
 }
-function resetRoom(){location.replace(location.href.split('#')[0].split('?')[0]+'?play=20&t='+Date.now())}
+function resetRoom(){location.replace(location.href.split('#')[0].split('?')[0]+'?play=21&t='+Date.now())}
 const moves=[]
 let originalSeed,token=crypto.randomUUID()
 function remember(id){
@@ -1982,7 +2005,7 @@ function register(c,m){
 }
 
 function invite(){
- let url=home+'?play=20#'+transport+'='+room
+ let url=home+'?play=21#'+transport+'='+room
  qr($('qr'),url);$('invite').href=url;$('invite').textContent='参加用リンク'
  $('invite').hidden=false;$('copyRoom').hidden=false
 }
