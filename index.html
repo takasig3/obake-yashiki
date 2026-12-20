@@ -134,10 +134,14 @@ body{overflow-x:hidden}
 #map.reaping .grim{filter:drop-shadow(0 0 5px #fff);width:6%}
 #map.reaping .tag{visibility:hidden}
 #pop .album{line-height:1.6;text-align:center}#pop .album .art{max-width:115px;margin:auto}
-</style><div id="cover"><div id="box"><h1 id="logo"><img id="boxArt" width="1834" height="1444" alt="おばけ屋敷ゲーム　怪奇のおばけ屋敷！ほらうしろに・・・脱出できるのは誰だ？！"></h1><div id="controls"><div id="local"><button class="solo" onclick="start(true)">ひとりで遊ぶ　対 CPU</button><small>みんなで遊ぶ　1台で交代</small><div id="group"><button onclick="start(false,2)">2人</button><button onclick="start(false,3)">3人</button><button onclick="start(false,4)">4人</button><button onclick="start(false,5)">5人</button></div><button style="padding:7px 18px" onclick="help()">遊び方</button></div>
+#lineup label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0;padding:5px 10px;border-left:5px solid var(--pawn);background:#ffffff0a}
+#lineup select{font:bold 16px sans-serif;color:#ffe9bd;background:#222c39;padding:9px;border:1px solid #ba9655;border-radius:6px}
+#lineup p{font-size:14px;text-align:left;line-height:1.65}
+#lineup h2{margin:0 0 8px}
+</style><div id="cover"><div id="box"><h1 id="logo"><img id="boxArt" width="1834" height="1444" alt="おばけ屋敷ゲーム　怪奇のおばけ屋敷！ほらうしろに・・・脱出できるのは誰だ？！"></h1><div id="controls"><div id="local"><button class="solo" onclick="mix(2,true)">ひとりで遊ぶ　対 CPU</button><small>合計人数を選ぶ　人とCPUを自由に組み合わせ</small><div id="group"><button onclick="mix(2)">2人</button><button onclick="mix(3)">3人</button><button onclick="mix(4)">4人</button><button onclick="mix(5)">5人</button></div><button style="padding:7px 18px" onclick="help()">遊び方</button></div>
 <div id="roomPanel"><div id="qr"></div><div><b>スマホで対戦</b><p id="netMsg">ゲーム共有用QR<br>対戦用QRは「部屋を作る」で表示</p><div id="online"><button onclick="openNet(null,'alt')">部屋を作る</button><details><summary>接続方法</summary><p>標準は対戦操作を暗号化し、EMQXの公開MQTTサーバーで中継します。招待リンクは参加者だけに共有してください。</p><button onclick="openNet(null,'relay')">別の中継で作成</button><button onclick="openNet(null,'join')">直接接続で作成</button></details></div>
 <a id="invite" hidden></a><button hidden id="copyRoom" onclick="navigator.clipboard.writeText($('invite').href).then(()=>this.textContent='コピー済み')">リンクをコピー</button>
-<button id="launch" class="hot" hidden onclick="hostGame()">対戦開始</button><button hidden id="retryNet" onclick="location.reload()">再試行</button><button id="cancel" hidden onclick="resetRoom()">戻る</button></div></div>
+<button id="launch" class="hot" hidden onclick="mix(links.length+1,false,true)">人数・CPUを設定して開始</button><button hidden id="retryNet" onclick="location.reload()">再試行</button><button id="cancel" hidden onclick="resetRoom()">戻る</button></div></div>
 </div></div></div><main id="game" hidden><header><h1>おばけ屋敷</h1><div><button id="toggle" onclick="toggleView()">全体を見る</button> <button onclick="guide()">盤上の文</button> <button onclick="menu()">設定</button></div></header>
 <div id="map"><img id="photo" alt="井戸から死神の橋までのおばけ屋敷"><svg class="words" id="roomtext" preserveAspectRatio="none"></svg><svg id="trail" preserveAspectRatio="none"></svg><div id="landings"></div><div id="tags"></div><div id="bridge"></div><div id="who"></div><div id="pawns"></div></div>
 <aside><div hidden id="onlineSeat"></div><nav id="scores"></nav><div id="turn"></div><button id="note" onclick="read(place(me()))"></button><div id="hint"></div><div id="msg" aria-live="polite"></div><section id="hand"></section>
@@ -198,10 +202,28 @@ if(phase==='fight'||phase==='result')return
 modal('<h2>'+scenes[i][0]+'</h2>'+pic(i)+(i<8?paper(i):'<div class="paper">'+scenes[i][5]+'</div>')+'<small>見出しは案内用です。判読しづらい文は対戦字幕とゲームの処理から補いました。</small><br>'+btn('前へ','read('+(i+14)%15+')')+closeBtn()+btn('次へ','read('+(i+1)%15+')')+'<br>'+btn('一覧','guide()')+(i<8?' <a href="https://www.youtube.com/watch?v=ED8yG3yHNRA&t='+times[i]+'s" target="_blank" rel="noopener">参考動画</a>':''))
 pop.scrollTop=0}
 function guide(){modal('<h2>盤上の文</h2><small>調べたい場所を選んでください。</small><div id="guideList">'+scenes.map((a,i)=>btn(pic(i)+a[0],'read('+i+')')).join('')+'</div>'+closeBtn());pop.scrollTop=0}
-function help(){modal('<h2>遊び方</h2>'+closeBtn()+guideImages()+'<h3>ゲームの流れ</h3><p>1台で最大5人まで、赤・青・緑・黄・紫の順に交代します。金の道に沿って進みます。盤面は手番のコマを追いかけます。「全体を見る」で屋敷全体に切り替えられます。数字は現在地からの歩数で、赤い数字が部屋の入口またはゴールです。</p><p>井戸から出て、8部屋を順に抜け、左下のゴールを目指そう。数字の札で入口まで進み、鍵で入室。鍵は歩くときにも使えます。鍵がないときは札を交換できます。</p><p>まよけを指定枚数選ぶと妖怪が現れます。弱点とひとつでも合えば勝ち。負けたら獲得したおばけ札を1枚返し、部屋の指示に従います。大魔王には勝てません。</p><p>橋では全員の移動に合わせて死神が往復します。緑の隠れ場に止まると安全です。プレイヤーの移動が終わってから、死神が札の歩数分だけ進みます。ゴールはぴったりで脱出。残り3歩で5を出すと、ゴールで折り返して2歩戻ります。戻る途中も死神に注意。最初にゴールした人が優勝。残り1人になるまで続けます。</p><small>井戸・第3室を出た先の斜めの渡り場・屋根でハシゴ札を使います。共用の1本を移すと元の場所から外れます。マッハは1〜6歩と追加の移動、ブラックはパス、エクソシストは1〜6歩・パス・対決回避です。橋の分岐では直進か隠れ場を選びます。身代わりは1人1回、自動でおばけ札を1枚使います。全員があかずの間にいる間は、左端の札で進みます。</small><br>'+closeBtn())}
-function menu(){modal('<h2>新しい対戦</h2>選ぶと現在の対戦が終わります。<p>'+btn('CPUと遊ぶ','start(true)','hot')+btn('タイトルに戻る','titleScreen()')+'</p>'+closeBtn())}
+function help(){modal('<h2>遊び方</h2>'+closeBtn()+guideImages()+'<h3>ゲームの流れ</h3><p>合計2〜5人。タイトルで人数を選び、各席を人間かCPUに設定します。スマホ対戦では全員の接続後に親機でCPUを追加できます。1台で最大5人まで、赤・青・緑・黄・紫の順に交代します。金の道に沿って進みます。盤面は手番のコマを追いかけます。「全体を見る」で屋敷全体に切り替えられます。数字は現在地からの歩数で、赤い数字が部屋の入口またはゴールです。</p><p>井戸から出て、8部屋を順に抜け、左下のゴールを目指そう。数字の札で入口まで進み、鍵で入室。鍵は歩くときにも使えます。鍵がないときは札を交換できます。</p><p>まよけを指定枚数選ぶと妖怪が現れます。弱点とひとつでも合えば勝ち。負けたら獲得したおばけ札を1枚返し、部屋の指示に従います。大魔王には勝てません。</p><p>橋では全員の移動に合わせて死神が往復します。緑の隠れ場に止まると安全です。プレイヤーの移動が終わってから、死神が札の歩数分だけ進みます。ゴールはぴったりで脱出。残り3歩で5を出すと、ゴールで折り返して2歩戻ります。戻る途中も死神に注意。最初にゴールした人が優勝。残り1人になるまで続けます。</p><small>井戸・第3室を出た先の斜めの渡り場・屋根でハシゴ札を使います。共用の1本を移すと元の場所から外れます。マッハは1〜6歩と追加の移動、ブラックはパス、エクソシストは1〜6歩・パス・対決回避です。橋の分岐では直進か隠れ場を選びます。身代わりは1人1回、自動でおばけ札を1枚使います。全員があかずの間にいる間は、左端の札で進みます。</small><br>'+closeBtn())}
+function menu(){modal('<h2>新しい対戦</h2>選ぶと現在の対戦が終わります。<p>'+(net?'':btn('CPUと遊ぶ','mix(2,true)','hot'))+btn('タイトルに戻る','titleScreen()')+'</p>'+closeBtn())}
 let ps,w,bot,phase,log,chosen,clock,death,dir,started
-const me=()=>ps[w],atDoor=p=>p.r<8&&p.x===stages[p.r].length-1,auto=()=>bot&&w===1
+const me=()=>ps[w],atDoor=p=>p.r<8&&p.x===stages[p.r].length-1,auto=()=>!!bot?.[w]
+const levels=['人間','初級','中級','上級']
+let lineup=[],onlineMix=false
+function mix(n,solo=false,online=false){
+ onlineMix=online
+ lineup=Array.from({length:n},(_,i)=>solo&&i?2:0)
+ drawMix()
+}
+function drawMix(){
+ const fixed=onlineMix?links.length+1:1
+ const human=lineup.filter(v=>!v).length
+ modal('<div id="lineup"><h2>参加者とCPUの強さ</h2><b>人間 '+human+'人 ＋ CPU '+(lineup.length-human)+'人</b>'+
+ lineup.map((v,i)=>'<label style="--pawn:'+colors[i]+'"><b style="color:'+colors[i]+'">P'+(i+1)+' '+names[i]+'</b>'+(i<fixed?'<span>人間'+(onlineMix?(i?'（参加者）':'（親機）'):'')+'</span>':'<select aria-label="P'+(i+1)+' の担当" onchange="lineup['+i+']=Number(this.value);drawMix()">'+levels.map((l,j)=>onlineMix&&!j?'':'<option value="'+j+'" '+(v===j?'selected':'')+'>'+(j?'CPU・':'')+l+'</option>').join('')+'</select>')+'</label>').join('')+
+ (lineup.length<5?btn('＋ CPUを追加','lineup.push(2);drawMix()'):'')+
+ (lineup.length>Math.max(2,fixed)?btn('最後の席を外す','lineup.pop();drawMix()'):'')+
+ '<p>初級　使える札からランダムに選ぶ<br>中級　鍵を温存し、隠れ場を活用する<br>上級　死神の動きと折り返しを予測する</p>'+
+ btn('対戦開始',onlineMix?'hostGame()':'start(lineup,lineup.length)','hot')+' '+closeBtn()+'</div>')
+}
+
 let ac,music,musicGain,ending,muted=false,catching=0
 const clips={}
 function sound(name,stepIndex=0){
@@ -251,7 +273,7 @@ function toggleSound(){
  $('snd').textContent=muted?'音を出す':'消音'
 }
 function titleScreen(){stopEnding();musicGain=null;music?.stop();music=null;clearTimeout(clock);pop.close();$('game').hidden=true;$('cover').hidden=false}
-function start(cpu,num=2){stopEnding();setup();$('cover').hidden=true;$('game').hidden=false;sound('ambient');overview=false;clearTimeout(clock);pop.close();ps=Array.from({length:num}).map(()=>({r:0,x:0,n:0,owned:[],wait:0,red:0,retry:false,h:Array.from({length:5},draw)}));w=0;death=21;dir=-1;started=false;bot=cpu;log='まずは誰かが井戸にハシゴをかけよう。';begin()}
+function start(cpu,num=2){stopEnding();setup();$('cover').hidden=true;$('game').hidden=false;sound('ambient');overview=false;clearTimeout(clock);pop.close();ps=Array.from({length:num}).map(()=>({r:0,x:0,n:0,owned:[],wait:0,red:0,retry:false,h:Array.from({length:5},draw)}));w=0;death=21;dir=-1;started=false;bot=Array.from({length:num},(_,i)=>i===0?0:Array.isArray(cpu)?Number(cpu[i])||0:cpu?2:0);log='まずは誰かが井戸にハシゴをかけよう。';begin()}
 function gameTimer(fn,ms){return setTimeout(fn,catching>serial?0:ms)}
 function begin(){unlock();phase='turn';chosen=[];render();if(!me().dealt){
 me().dealt=true
@@ -281,10 +303,16 @@ return '<polyline points="'+pts+'" stroke="#032720" stroke-width="14" fill="none
 }
 let resumeBridge=null
 function answerBridge(v){let cb=resumeBridge;if(!cb)return;resumeBridge=null;pop.close();cb(v)}
-function askBridge(html,cb){resumeBridge=cb;modal(html);pop.scrollTop=0}
+function askBridge(html,cb){
+ resumeBridge=cb;modal(html);pop.scrollTop=0
+ if(auto()){
+  pop.querySelectorAll('button').forEach(b=>b.disabled=true)
+  clock=gameTimer(()=>answerBridge(),1650)
+ }
+}
 function winning(){
 let rain=Array.from({length:55},(_,i)=>'<i style="left:'+((i*37)%100)+'%;background:'+colors[i%5]+';animation-delay:'+(-i*.19)+'s;animation-duration:'+(2+i%6*.33)+'s"></i>').join('')
-modal('<div class="celebrate"><div class="rain">'+rain+'</div><div class="champ">'+figure(w,true,'champ')+'</div><h2>'+me().rank+'位で脱出！</h2><strong>'+actor()+'</strong>'+rankings()+(phase==='placed'?btn('次の人へ','following()','hot'):btn('盤面を見る','pop.close()')+btn('もう一度遊ぶ','start(bot,ps.length)','hot'))+'</div>')
+modal('<div class="celebrate"><div class="rain">'+rain+'</div><div class="champ">'+figure(w,true,'champ')+'</div><h2>'+me().rank+'位で脱出！</h2><strong>'+actor()+'</strong>'+rankings()+(phase==='placed'?auto()?'次の人に交代します…':btn('次の人へ','following()','hot'):btn('盤面を見る','pop.close()')+btn('もう一度遊ぶ','start(bot,ps.length)','hot'))+'</div>')
 }
 function locationOf(p){if(hiddenAt(p))return shelters[p.x][p.side-1];if(p.wait)return [[1778,1159],[1709,1262],[1801,1364],[1863,1183]][p.wait-1];if(p.red)return redPath[p.red-1];if(p.retry||p.inside)return rooms[p.r];let q=stages[p.r][p.x];return q}
 function figure(i,active=false,where='board'){
@@ -339,10 +367,10 @@ preview(p)
 $('tags').innerHTML=rooms.map((q,i)=>!overview&&(q[0]<cam[0]+20||q[0]>cam[0]+cam[2]-20||q[1]<cam[1]+20||q[1]>cam[1]+cam[3]-20)?'':'<button aria-label="第'+(i+1)+'室" class="tag '+(i===p.r?'on':'')+'" style="'+pos(q)+'" onclick="read('+i+')">'+(i+1)+'</button>').join('')
 $('pawns').innerHTML=ps.map((q,i)=>{let [x,y]=locationOf(q),apart=spread(q)
 return '<div class="man '+(i===w?'active':'')+'" aria-label="'+names[i]+'のコマ" style="'+pos([x+apart,y-(q.inside||q.retry?40:0)])+'">'+figure(i,i===w)+'</div>'}).join('')+(started?'<div class="man grim" aria-label="死神" style="'+pos(stages[8][death])+'"></div>':'')
-$('scores').innerHTML=ps.map((q,i)=>'<span style="color:'+colors[i]+'">'+(w===i?'▶ ':'')+figure(i,false,'score')+names[i]+(bot&&i?' CPU':'')+'　'+(q.rank?q.rank+'位':q.r+'/8室')+' <button class="mine" onclick="ownedBy('+i+')">獲得札 '+q.owned.length+'枚</button></span>').join('')
+$('scores').innerHTML=ps.map((q,i)=>'<span style="color:'+colors[i]+'">'+(w===i?'▶ ':'')+figure(i,false,'score')+names[i]+(bot[i]?' CPU・'+levels[bot[i]]:'')+'　'+(q.rank?q.rank+'位':q.r+'/8室')+' <button class="mine" onclick="ownedBy('+i+')">獲得札 '+q.owned.length+'枚</button></span>').join('')
 $('turn').textContent=phase==='win'?'最終順位':phase==='placed'?names[w]+'が脱出！':names[w]+'の番　'+(p.wait?'たたりの部屋':p.red?'あかずの間':p.r===8?'死神の橋':'第'+(p.r+1)+'室'+(atDoor(p)?'の入口':'へ'))
 $('msg').textContent=log
-$('turn').style.background=colors[w];$('turn').textContent='P'+(w+1)+(auto()?' CPU ':'　')+$('turn').textContent
+$('turn').style.background=colors[w];$('turn').textContent='P'+(w+1)+(auto()?' CPU・'+levels[bot[w]]+' ': '　')+$('turn').textContent
 $('who').textContent=actor()+(phase==='win'?'　順位確定':' の番');$('who').style.background=colors[w]
 $('bridge').innerHTML=ladder<0?'':'<span style="'+pos(({0:[958,632],5:[1029,330],3:[610,538]})[ladder])+';width:'+(({0:105,5:186,3:218})[ladder]*100/cam[2])+'%;transform:translate(-50%,-50%) rotate('+(ladder===0?-78:ladder===3?24:0)+'deg)"></span>'
 
@@ -373,7 +401,7 @@ let left=ps.filter(q=>!q.rank)
 if(left.length===1){left[0].rank=ps.length;left[0].last=true;phase='win'}
 else phase='placed'
 log=actor()+' が'+me().rank+'位で脱出！'
-sound('ending');render();winning()
+sound('ending');render();winning();if(auto()&&phase==='placed')clock=gameTimer(following,5100)
 }
 function unlock(){
 $('map').classList.remove('walking')
@@ -417,7 +445,7 @@ function next(){
  let walking=j<step&&!hit.has(p)
  if(walking&&!returning&&p.r===8&&shelters[p.x]&&!p.side){
  let n=p.x,num=Object.keys(shelters).indexOf(String(n))+1
- if(auto())return tick(true)
+ if(auto())return tick(cpuRoute.has(p.x))
  return askBridge('<h2>'+actor()+'　分かれ道</h2><p>残り '+(step-j)+' 歩　死神は'+(death>=n?'前方':'後方')+Math.abs(n-death)+'マス・'+(dir===1?'ゴール方向':'入口方向')+'へ移動中</p><p>緑の脇道は'+shelters[n].length+'マス。隠れている間は死神に捕まりません。</p>'+btn('隠れ場 '+num+' へ','answerBridge(true)','hot')+btn('橋を直進','answerBridge(false)'),tick)
  }
  tick(false)
@@ -516,7 +544,7 @@ function face(c){
 let a=c.l?[4317,950,625,151,219]:c.s?[4209,{マッハ:507,ブラック:288,エクソシスト:395}[c.s],7,94,130]:c.k?[[4209,888,166,101,141],[4209,640,162,103,140],[4209,391,160,104,141],[4209,269,161,99,141],[4209,881,5,96,127],[4209,641,5,95,130]][c.v-1]:[[4317,255,358,137,205],[4317,433,117,128,187],[4209,649,737,117,180],[4209,649,514,111,174],[4209,521,521,105,166],[4209,521,331,101,149]][c.v-1]
 return sprite(...a)+'<strong>'+(c.s||(c.l?'ハシゴ':c.k?'鍵':'歩行')+' '+c.v)+'</strong>'
 }
-const actor=()=> 'P'+(w+1)+'  '+names[w]+(auto()?' CPU':'')
+const actor=()=> 'P'+(w+1)+'  '+names[w]+(auto()?' CPU・'+levels[bot[w]]:'')
 function cards(p,busy){
 let match=c=>need(p)?c.l:c.k,free=p.h.some(match)
 return p.h.map((c,i)=>{
@@ -527,14 +555,64 @@ if(bonus!==null&&(bonus===i||c.s))txt='―'
 return '<button class="card" '+(busy||txt==='―'?'disabled':'')+' onclick="act('+i+')">'+face(c)+'<small>'+txt+'</small></button>'
 }).join('')
 }
-function cpuMove(){
-let p=me(),a=p.h,idx=a.findIndex(c=>need(p)?c.l:atDoor(p)?c.k||c.s==='エクソシスト':false)
-if(p.r===8&&p.x>=4&&!p.red&&!p.wait&&bonus===null){
-let ranks=a.map(c=>{let t={...p},steps=c.s==='ブラック'?0:c.v||6;let back=false;while(steps-->0){if(back)t.x--;else advance(t,true);if(t.x===22)back=true}return t.x===22?100:t.x+(t.side||0)*0.1+(hiddenAt(t)?25:0)})
-idx=ranks.indexOf(Math.max(...ranks))
+let cpuRoute=new Set()
+function bridgePlan(p,n,level){
+ let best={score:-Infinity}
+ function path(t,j,back,route,hit){
+  if(j===n){
+   let score=t.x,dx=death,d=dir
+   if(level===3)for(let k=0;k<n;k++){
+    if(dx===6)d=1
+    if(dx===21)d=-1
+    dx+=d
+    if(!hiddenAt(t)&&dx===t.x)hit=true
+   }
+   if(hit)score-=200
+   else if(t.x===22)score=1000
+   else if(hiddenAt(t))score+=level===2?20:3+t.side*.25
+   else if(level===3)score+=Math.min(6,Math.abs(dx-t.x))*.25
+   if(score>best.score)best={score,route}
+   return
+  }
+  const fork=!back&&!t.side&&shelters[t.x]
+  for(let enter of fork?(level===1?[randomDraw()<.5]:level===2?[true]:[false,true]):[false]){
+   const q={...t}
+   if(back)q.x--;else advance(q,enter)
+   path(q,j+1,back||q.x===22,enter?[...route,t.x]:route,hit||(!hiddenAt(q)&&q.x===death))
+  }
+ }
+ path({...p},0,false,[],false)
+ return best
 }
-if(idx<0)idx=a.map((c,i)=>[i,bonus===i||bonus!==null&&c.s?-99:c.s?5:c.v-(c.k||c.l?2:0)]).sort((a,b)=>b[1]-a[1])[0][0]
-act(idx)
+function cpuMove(){
+ const p=me(),level=bot[w]
+ if(p.wait||p.red||p.retry)return act(0)
+ let a=p.h.map((c,i)=>({c,i})).filter(({c,i})=>bonus===null||i!==bonus&&!c.s)
+ const gate=need(p),door=atDoor(p)
+ if(gate||door){
+  const usable=a.filter(({c})=>gate?c.l:c.k||c.s==='エクソシスト')
+  if(usable.length)a=usable
+  else a=a.filter(({c})=>c.s!=='エクソシスト'&&c.s!=='ブラック')
+  if(!a.length)return act(0)
+ }
+ if(level===1)a=[a[Math.floor(randomDraw()*a.length)]]
+ let best={score:-Infinity}
+ for(const {c,i} of a){
+  let variable=c.s&&c.s!=='ブラック'&&!door&&!gate
+  let numbers=variable?(level===1?[1+Math.floor(randomDraw()*6)]:[1,2,3,4,5,6]):[c.v]
+  for(const n of numbers){
+   let score=0,route=[]
+   if(gate||door)score=c.s==='エクソシスト'?30:c.k||c.l?10-c.v:c.s?0:7-c.v
+   else if(p.r===8&&n){
+    const plan=bridgePlan(p,n,level)
+    score=plan.score;route=plan.route
+   }else if(c.s==='ブラック')score=-20
+   else score=3*Math.min(n,roomFor(p))-(c.k||c.l?4:0)-(c.s==='エクソシスト'?8:0)-(level===3?Math.max(0,n-roomFor(p)):0)
+   if(score>best.score)best={score,i,route,choice:variable?n:undefined}
+  }
+ }
+ cpuRoute=new Set(best.route)
+ act(best.i,best.choice)
 }
 function act(i,choice){
 if(phase!=='turn')return
@@ -1878,7 +1956,7 @@ function failNet(msg){
  if(net){$('onlineSeat').textContent=msg+(seat?'　再接続を押してください。':'　親機で代理操作できます。');return}
  netText(msg);$('retryNet').hidden=false
 }
-function resetRoom(){location.replace(location.href.split('#')[0].split('?')[0]+'?play=18&t='+Date.now())}
+function resetRoom(){location.replace(location.href.split('#')[0].split('?')[0]+'?play=19&t='+Date.now())}
 const moves=[]
 let originalSeed,token=crypto.randomUUID()
 function remember(id){
@@ -1898,12 +1976,12 @@ function register(c,m){
  else if(links[i]!==c){let old=links[i];links[i]=c;old.close()}
  if(!net)return refreshLobby()
  syncSeat()
- c.send({kind:'resume',i:i+1,n:ps.length,seed:originalSeed,total:moves.length})
+ c.send({kind:'resume',bots:bot,i:i+1,n:ps.length,seed:originalSeed,total:moves.length})
  for(let j=0;j<moves.length;j+=40)c.send({kind:'history',seq:j,keys:moves.slice(j,j+40)})
 }
 
 function invite(){
- let url=home+'?play=18#'+transport+'='+room
+ let url=home+'?play=19#'+transport+'='+room
  qr($('qr'),url);$('invite').href=url;$('invite').textContent='参加用リンク'
  $('invite').hidden=false;$('copyRoom').hidden=false
 }
@@ -1984,11 +2062,11 @@ function openNet(id,mode='relay'){transport=mode
  uplink.on('data',m=>{
  if(m.kind==='denied'){clearTimeout(timeout);return failNet('満員または対戦中です。参加時と同じブラウザで開いてください。')}
  if(m.kind==='resume'&&!net){
- clearTimeout(timeout);seat=m.i;catching=m.total;launch(m.n,m.seed)
+ clearTimeout(timeout);seat=m.i;catching=m.total;launch(m.n,m.seed,m.bots)
  }
  if(m.kind==='history'&&net&&m.seq===serial+pending.length)pending.push(...m.keys)
  if(m.kind==='waiting'&&!net){clearTimeout(timeout);seat=m.i;netText('あなたは P'+(seat+1)+' '+names[seat]+'　全'+m.n+'人。開始を待っています。')}
- if(m.kind==='start'&&!net&&Number.isInteger(m.n)&&m.n>=2&&m.n<=5&&seat>0){launch(m.n,m.seed)}
+ if(m.kind==='start'&&!net&&Number.isInteger(m.n)&&m.n>=2&&m.n<=5&&seat>0){launch(m.n,m.seed,m.bots)}
  if(m.kind==='action'&&net&&m.seq===serial+pending.length&&typeof m.key==='string')pending.push(m.key)
  })
  })
@@ -1997,7 +2075,17 @@ function openNet(id,mode='relay'){transport=mode
  c.on('data',m=>{
  if(m?.kind==='join')return register(c,m)
  if(!links.includes(c))return
- if(!net||!m||m.seq!==serial||w!==links.indexOf(c)+1||!w)return
+ if(!net||!m||m.seq!==serial)return
+ if(auto()){
+  let tries=0
+  function retry(){
+   if(serial!==m.seq||!links.includes(c)||++tries>300)return
+   if(auto()||phase==='dealing')return setTimeout(retry,100)
+   if(w===links.indexOf(c)+1)acceptMove(m.key)
+  }
+  return retry()
+ }
+ if(w!==links.indexOf(c)+1||!w)return
  if(pop.open&&![...pop.querySelectorAll('button')].some(b=>actionPattern.test(gameKey(b))))pop.close()
  if(!acceptMove(m.key)){let expected=serial;setTimeout(()=>{if(serial===expected&&w===links.indexOf(c)+1)acceptMove(m.key)},650)}
  })
@@ -2012,28 +2100,30 @@ function openNet(id,mode='relay'){transport=mode
  document.head.appendChild(script)
 }
 function refreshLobby(){
+ if(onlineMix&&pop.open&&$('lineup'))pop.close()
  let n=links.length+1
  netText('親機 P1　現在 '+n+'人 / 最大5人。全員が揃ったら開始してください。')
  $('launch').hidden=n<2
  links.forEach((c,i)=>c.send({kind:'waiting',i:i+1,n}))
 }
 function hostGame(){
- if(net||!links.length)return
- let n=links.length+1,k=crypto.getRandomValues(new Uint32Array(1))[0]
- links.forEach(c=>c.send({kind:'start',n,seed:k}));launch(n,k)
+ if(net||!links.length||lineup.filter(v=>!v).length!==links.length+1)return
+ let n=lineup.length,k=crypto.getRandomValues(new Uint32Array(1))[0]
+ links.forEach(c=>c.send({kind:'start',n,seed:k,bots:lineup}));launch(n,k,lineup)
 }
-function launch(n,k){net=true;originalSeed=seed=k;$('resume').hidden=!seat;serial=0;start(false,n);syncSeat()}
+function launch(n,k,bots){net=true;originalSeed=seed=k;$('resume').hidden=!seat;serial=0;start(bots||false,n);syncSeat()}
 function syncSeat(){
  if(!net)return
  $('onlineSeat').hidden=false
  if(serial<catching){$('onlineSeat').textContent='対局を復元中… '+serial+' / '+catching;return}
- let proxy=seat===0&&w>0&&!links[w-1]?.open
+ let proxy=!auto()&&seat===0&&w>0&&!links[w-1]?.open
  $('onlineSeat').textContent='あなたは P'+(seat+1)+' '+names[seat]+(phase==='win'?'　対局終了':w===seat?'　あなたの番':proxy?'　切断中のP'+(w+1)+'を代理操作':'　P'+(w+1)+'の番')
  $('hand').classList.toggle('private',w!==seat&&!proxy&&phase!=='win')
 }
 function gameKey(b){return b?.getAttribute('onclick')||''}
 const actionPattern=/^(act|actCancel|skipGhost|choose|answerBridge|finish|following)\(/
 function targetMove(key){
+ if(auto())return null
  if(typeof key!=='string'||!actionPattern.test(key))return null
  return [...document.querySelectorAll(pop.open?'#pop button':'#hand button')].find(b=>!b.disabled&&gameKey(b)===key)
 }
@@ -2057,12 +2147,12 @@ document.addEventListener('click',e=>{
  return
  }
  e.stopImmediatePropagation()
- if(serial<catching||w!==seat&&(seat||links[w-1]?.open))return
+ if(auto()||serial<catching||w!==seat&&(seat||links[w-1]?.open))return
  if(seat){uplink.send({key,seq:serial});$('onlineSeat').textContent='親機の応答を待っています…';setTimeout(syncSeat,1400)}else acceptMove(key)
 },true)
 function actCancel(){pop.close()}
 setInterval(()=>{
- if(net&&seat&&pending.length){
+ if(net&&seat&&pending.length&&!auto()){
  if(pop.open&&![...pop.querySelectorAll('button')].some(b=>actionPattern.test(gameKey(b))))pop.close()
  if(acceptMove(pending[0]))pending.shift()
  }
